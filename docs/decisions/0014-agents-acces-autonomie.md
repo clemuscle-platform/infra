@@ -23,7 +23,7 @@
 | Plan OpenTofu avec `delete` ou `replace` | contrôle `tofu-destroy-guard` en échec ; il faut l'approbation de `@clemuscle-platform/platform-admins` |
 | Migration SQL destructive | contrôle `migration-guard` en échec ; même approbation |
 | Changement de version mineure dans `cluster/hetzner/upgrades/` | contrôle `k3s-minor-guard` en échec ; même approbation |
-| PR sur `infra` | approbation humaine par défaut (CODEOWNERS), sauf PR Renovate de correctif avec contrôles verts |
+| PR sur `infra` | fusion par l'agent dès que `validate` et `k3s-gate` passent (révision du 2026-12-04) |
 | PR sur `infra` qui ajoute **uniquement** une déclaration d'application conforme au modèle (auteur `clemuscle-platform-bot`, `egress: none`, niveaux staging et prod) | approbation par le workflow `declaration-auto` (lancé par `new-app.sh`, App CI) puis fusion automatique quand `validate` et `k3s-gate` passent ; tout écart (sortie Internet, modification d'une déclaration existante, autre fichier) repasse par un humain |
 
 ## Alertes → tickets (alert-bridge)
@@ -41,6 +41,11 @@ Objectif : un agent crée et déploie une application de bout en bout sans clic 
 - `CODEOWNERS` ne couvre plus `cluster/apps/` ; la règle de `main` exige toujours une approbation, que seuls un humain ou ce workflow peuvent donner.
 - La clé de l'App CI est un secret de l'environnement `declaration-auto`, limité à la branche `main` (`scripts/github-guardrails.sh infra`).
 - Limite connue : l'App `clemuscle-platform-bot` a `administration: write` sur tous les dépôts, `infra` compris. Elle pourrait donc modifier les règles d'`infra`. Ces garde-fous protègent des erreurs d'un agent, pas d'un agent malveillant. Piste : retirer `infra` de l'installation du bot et passer la PR de déclaration par une App dédiée sans droit d'administration.
+
+## Révision du 2026-12-04 (2) : infra 100 % autonome
+Décision de l'utilisateur : plus aucune approbation humaine sur `infra`. La règle de `main` (`github/rulesets/infra-main.json`) exige toujours une PR et les contrôles `validate` et `k3s-gate`, mais plus de relecture. Les agents fusionnent eux-mêmes, y compris les retraits d'application et les changements de règles de sécurité.
+Restent humains : les environnements protégés `hetzner-destroy` (destruction OpenTofu) et `k3s-minor` (montée de version mineure), `destructive-migration` dans les dépôts d'application, et toute dépense.
+Risque accepté : une erreur d'agent sur la plateforme passe sans relecture ; la CI et l'historique Git (retour arrière par PR) sont les filets.
 
 ## Conséquences
 - Les agents prennent les tickets `incident` en priorité. La procédure est dans `CLAUDE.md` et dans `runbooks/boucles-exploitation.md`.
