@@ -109,11 +109,36 @@ jobs:
             [[ "${{ needs.migration-approval.result }}" == success ]] || { echo "approbation humaine manquante"; exit 1; }
           fi
 
+  # Un dépôt tout juste créé depuis app-template porte encore le nom « hello » jusqu'à
+  # scripts/init.sh : son premier commit ne doit rien publier (ni sous le nom d'une autre application).
+  identity:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      initialised: ${{ steps.check.outputs.initialised }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: platform.yaml
+          sparse-checkout-cone-mode: false
+      - id: check
+        name: Nom de l'application = nom du dépôt
+        run: |
+          name=$(sed -n 's/^name: *//p' platform.yaml)
+          if [[ $name == "${GITHUB_REPOSITORY#*/}" ]]; then
+            echo "initialised=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::dépôt non initialisé (platform.yaml : $name) : pas de publication"
+          fi
+
   publish:
-    needs: [test, migration-gate]
+    needs: [test, migration-gate, identity]
     # Le dépôt modèle (app-template) teste mais ne publie jamais.
     if: >-
       always() && needs.test.result == 'success'
+      && needs.identity.outputs.initialised == 'true'
       && !github.event.repository.is_template
       && (needs.migration-gate.result == 'success' || needs.migration-gate.result == 'skipped')
       && (
@@ -183,7 +208,8 @@ jobs:
 
   preview-comment:
     needs: publish
-    if: github.event_name == 'pull_request' && needs.publish.result == 'success'
+    # always() : sinon un job amont sauté (migration-approval) fait sauter celui-ci.
+    if: always() && github.event_name == 'pull_request' && needs.publish.result == 'success'
     runs-on: ubuntu-24.04
     permissions:
       pull-requests: write
