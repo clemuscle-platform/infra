@@ -1,6 +1,4 @@
-# Toute modification d’infra exige la relecture d’un humain (ADR-0014)…
+# Propriétaire de référence d’infra. Depuis le 2026-12-04, sa relecture n’est plus exigée
+# (choix de l’utilisateur : agents 100 % autonomes, ADR-0014) : seule la CI (validate, k3s-gate)
+# bloque la fusion. Ce fichier sert à demander sa relecture, pas à l’imposer.
 * @clemuscle
-# … sauf les déclarations d’application : pas de propriétaire ici. Une approbation reste exigée
-# par la règle de main ; elle vient soit d’un humain, soit du workflow declaration-auto, qui
-# n’approuve QU’UNE nouvelle déclaration strictement conforme au modèle (scripts/check-declaration.sh).
-/cluster/apps/
