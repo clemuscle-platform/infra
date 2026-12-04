@@ -1,0 +1,54 @@
+# Fusion automatique des PR de déclaration d'application (ADR-0014, révision du 2026-12-04).
+# pull_request_target : ce workflow et scripts/check-declaration.sh viennent TOUJOURS de main,
+# jamais de la PR ; aucun code de la PR n'est extrait ni exécuté.
+# La clé de l'App clemuscle-platform-ci est un secret de l'environnement « declaration-auto »,
+# réservé à main : une branche poussée par un agent ne peut pas la lire.
+# Si la PR n'est pas strictement une nouvelle déclaration conforme, rien n'est fait :
+# la relecture humaine reste requise (CODEOWNERS et règle de main).
+name: declaration-auto
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize]
+    paths: ["cluster/apps/**"]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Numéro de la PR de déclaration
+        required: true
+permissions: {}
+concurrency:
+  group: declaration-auto-${{ github.event.pull_request.number || inputs.pr }}
+
+jobs:
+  declaration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: declaration-auto
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - id: token
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          client-id: ${{ secrets.PLATFORM_CI_CLIENT_ID }}
+          private-key: ${{ secrets.PLATFORM_CI_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+      - id: check
+        name: Déclaration conforme au modèle ?
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          PR: ${{ github.event.pull_request.number || inputs.pr }}
+        run: scripts/check-declaration.sh "$PR" | tee /dev/stderr | tail -1 >> "$GITHUB_OUTPUT"
+      - name: Approuver et fusionner dès que les contrôles requis passent
+        if: steps.check.outputs.auto == 'true'
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          PR: ${{ github.event.pull_request.number || inputs.pr }}
+        run: |
+          gh pr review "$PR" -R "$GITHUB_REPOSITORY" --approve \
+            --body "Déclaration conforme au modèle (scripts/check-declaration.sh) : approbation automatique, ADR-0014."
+          gh pr merge "$PR" -R "$GITHUB_REPOSITORY" --auto --squash
