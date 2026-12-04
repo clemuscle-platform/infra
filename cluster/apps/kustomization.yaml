@@ -3,3 +3,4 @@ kind: Kustomization
 resources:
   - hello.yaml
   - demo-agent.yaml
+  - demo-agent2.yaml
