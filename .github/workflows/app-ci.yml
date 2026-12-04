@@ -208,7 +208,8 @@ jobs:
 
   preview-comment:
     needs: publish
-    if: github.event_name == 'pull_request' && needs.publish.result == 'success'
+    # always() : sinon un job amont sauté (migration-approval) fait sauter celui-ci.
+    if: always() && github.event_name == 'pull_request' && needs.publish.result == 'success'
     runs-on: ubuntu-24.04
     permissions:
       pull-requests: write
