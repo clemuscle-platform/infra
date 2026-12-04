@@ -1,2 +1,6 @@
-# Toute modification d’infra (déclaration d’application comprise) exige la relecture d’un humain (ADR-0014).
+# Toute modification d’infra exige la relecture d’un humain (ADR-0014)…
 * @clemuscle
+# … sauf les déclarations d’application : pas de propriétaire ici. Une approbation reste exigée
+# par la règle de main ; elle vient soit d’un humain, soit du workflow declaration-auto, qui
+# n’approuve QU’UNE nouvelle déclaration strictement conforme au modèle (scripts/check-declaration.sh).
+/cluster/apps/

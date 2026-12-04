@@ -54,4 +54,19 @@ for env in "${ENVS[@]}"; do
     '{reviewers: [{type: "User", id: $id}], prevent_self_review: false, deployment_branch_policy: null}' |
     gh api -X PUT "$R/environments/$env" --input - --silent
 done
+if [[ $KIND == infra ]]; then
+  # Clé de l'App CI pour declaration-auto : secret d'environnement, réservé à main (ADR-0014).
+  echo "environnement declaration-auto : branche main seulement"
+  gh api -X PUT "$R/environments/declaration-auto" --silent --input - <<<'{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}'
+  if ! gh api "$R/environments/declaration-auto/deployment-branch-policies" --jq '.branch_policies[].name' | grep -qx main; then
+    gh api -X POST "$R/environments/declaration-auto/deployment-branch-policies" -f name=main -f type=branch --silent
+  fi
+  CI_KEY=${PLATFORM_CONFIG_DIR:-$HOME/.config/platform}/platform-ci-app.pem
+  if [[ -r $CI_KEY ]]; then
+    gh secret set PLATFORM_CI_CLIENT_ID -R "$ORG/$REPO" -e declaration-auto --body "${PLATFORM_CI_CLIENT_ID:-Iv23liGUBuBfc8Eqpw4B}"
+    gh secret set PLATFORM_CI_APP_PRIVATE_KEY -R "$ORG/$REPO" -e declaration-auto < "$CI_KEY"
+  else
+    echo "clé $CI_KEY absente : secrets de declaration-auto non posés" >&2
+  fi
+fi
 echo "garde-fous appliqués à $ORG/$REPO"
