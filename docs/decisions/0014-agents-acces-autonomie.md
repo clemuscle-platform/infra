@@ -24,7 +24,7 @@
 | Migration SQL destructive | contrôle `migration-guard` en échec ; même approbation |
 | Changement de version mineure dans `cluster/hetzner/upgrades/` | contrôle `k3s-minor-guard` en échec ; même approbation |
 | PR sur `infra` | approbation humaine par défaut (CODEOWNERS), sauf PR Renovate de correctif avec contrôles verts |
-| PR sur `infra` qui ajoute **uniquement** une déclaration d'application conforme au modèle (auteur `clemuscle-platform-bot`, `egress: none`, niveaux staging et prod) | approbation par le workflow `declaration-auto` (App CI) puis fusion automatique quand `validate` et `k3s-gate` passent ; tout écart (sortie Internet, modification d'une déclaration existante, autre fichier) repasse par un humain |
+| PR sur `infra` qui ajoute **uniquement** une déclaration d'application conforme au modèle (auteur `clemuscle-platform-bot`, `egress: none`, niveaux staging et prod) | approbation par le workflow `declaration-auto` (lancé par `new-app.sh`, App CI) puis fusion automatique quand `validate` et `k3s-gate` passent ; tout écart (sortie Internet, modification d'une déclaration existante, autre fichier) repasse par un humain |
 
 ## Alertes → tickets (alert-bridge)
 - Un petit service maison (Go, image distroless, environ 15 Mo de RAM) tourne dans `platform-ops`. Il reçoit les webhooks :
@@ -37,7 +37,7 @@
 
 ## Révision du 2026-12-04 : déclarations automatiques
 Objectif : un agent crée et déploie une application de bout en bout sans clic humain.
-- `.github/workflows/declaration-auto.yml` (`pull_request_target`) exécute `scripts/check-declaration.sh` **dans sa version de `main`**, sans extraire le code de la PR.
+- `.github/workflows/declaration-auto.yml` (lancé par `new-app.sh` en `workflow_dispatch` sur `main`) exécute `scripts/check-declaration.sh` **dans sa version de `main`**, sans extraire le code de la PR.
 - `CODEOWNERS` ne couvre plus `cluster/apps/` ; la règle de `main` exige toujours une approbation, que seuls un humain ou ce workflow peuvent donner.
 - La clé de l'App CI est un secret de l'environnement `declaration-auto`, limité à la branche `main` (`scripts/github-guardrails.sh infra`).
 - Limite connue : l'App `clemuscle-platform-bot` a `administration: write` sur tous les dépôts, `infra` compris. Elle pourrait donc modifier les règles d'`infra`. Ces garde-fous protègent des erreurs d'un agent, pas d'un agent malveillant. Piste : retirer `infra` de l'installation du bot et passer la PR de déclaration par une App dédiée sans droit d'administration.

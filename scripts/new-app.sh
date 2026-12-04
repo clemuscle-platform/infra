@@ -4,7 +4,8 @@
 #   2. secrets de CI du dépôt (App clemuscle-platform-ci) ;
 #   3. initialisation (scripts/init.sh) et premier commit sur main : la CI publie l'artefact « main » ;
 #   4. garde-fous GitHub (scripts/github-guardrails.sh app) ;
-#   5. PR de déclaration sur infra (cluster/apps/<nom>.yaml) : seule étape soumise à relecture humaine.
+#   5. PR de déclaration sur infra (cluster/apps/<nom>.yaml), approuvée et fusionnée par declaration-auto
+#      si elle est conforme au modèle (sinon relecture humaine).
 # Après la fusion de cette PR, Flux déploie le staging ; tout le reste passe par des PR sur le dépôt de l'application.
 # Usage : scripts/new-app.sh <nom> [web|api|static]
 # Le clone de l'application est créé dans $APPS_DIR/<nom> (par défaut : à côté d'infra).
@@ -76,8 +77,10 @@ git_ clone -q --depth 1 "https://github.com/$ORG/infra.git" "$WORK/infra"
   git add cluster/apps
   git commit -qm "feat(apps): déclaration de l'application $NAME"
   git_ push -q -u origin "app/$NAME"
-  gh pr create -R "$ORG/infra" --head "app/$NAME" \
+  PR_URL=$(gh pr create -R "$ORG/infra" --head "app/$NAME" \
     --title "Déclaration de l'application $NAME" \
-    --body "Nouvelle application \`$NAME\` ($KIND), dépôt https://github.com/$ORG/$NAME. Niveaux : staging et prod, aucune sortie Internet. Après fusion, Flux déploie le staging (\`https://$NAME-staging.<domaine>\`). Relecture humaine requise (ADR-0014)."
+    --body "Nouvelle application \`$NAME\` ($KIND), dépôt https://github.com/$ORG/$NAME. Niveaux : staging et prod, aucune sortie Internet. Après fusion, Flux déploie le staging (\`https://$NAME-staging.<domaine>\`). Approbation automatique si la déclaration est conforme au modèle (declaration-auto, ADR-0014), sinon relecture humaine.")
+  echo "$PR_URL"
+  gh workflow run declaration-auto -R "$ORG/infra" --ref main -f pr="${PR_URL##*/}"
 )
 echo "Fait. Clone local : $DEST"

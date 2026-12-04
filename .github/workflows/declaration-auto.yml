@@ -1,15 +1,13 @@
 # Fusion automatique des PR de déclaration d'application (ADR-0014, révision du 2026-12-04).
-# pull_request_target : ce workflow et scripts/check-declaration.sh viennent TOUJOURS de main,
-# jamais de la PR ; aucun code de la PR n'est extrait ni exécuté.
+# Lancé par scripts/new-app.sh (workflow_dispatch sur main, identité du bot) : ce workflow et
+# scripts/check-declaration.sh viennent TOUJOURS de main ; aucun code de la PR n'est extrait ni exécuté.
+# (pull_request_target finissait en startup_failure : déclencheur retiré le 2026-12-04.)
 # La clé de l'App clemuscle-platform-ci est un secret de l'environnement « declaration-auto »,
 # réservé à main : une branche poussée par un agent ne peut pas la lire.
 # Si la PR n'est pas strictement une nouvelle déclaration conforme, rien n'est fait :
 # la relecture humaine reste requise (CODEOWNERS et règle de main).
 name: declaration-auto
 on:
-  pull_request_target:
-    types: [opened, reopened, synchronize]
-    paths: ["cluster/apps/**"]
   workflow_dispatch:
     inputs:
       pr:
@@ -17,7 +15,7 @@ on:
         required: true
 permissions: {}
 concurrency:
-  group: declaration-auto-${{ github.event.pull_request.number || inputs.pr }}
+  group: declaration-auto-${{ inputs.pr }}
 
 jobs:
   declaration:
@@ -41,13 +39,13 @@ jobs:
         name: Déclaration conforme au modèle ?
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
-          PR: ${{ github.event.pull_request.number || inputs.pr }}
+          PR: ${{ inputs.pr }}
         run: scripts/check-declaration.sh "$PR" | tee /dev/stderr | tail -1 >> "$GITHUB_OUTPUT"
       - name: Approuver et fusionner dès que les contrôles requis passent
         if: steps.check.outputs.auto == 'true'
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
-          PR: ${{ github.event.pull_request.number || inputs.pr }}
+          PR: ${{ inputs.pr }}
         run: |
           gh pr review "$PR" -R "$GITHUB_REPOSITORY" --approve \
             --body "Déclaration conforme au modèle (scripts/check-declaration.sh) : approbation automatique, ADR-0014."
